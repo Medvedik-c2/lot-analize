@@ -2,11 +2,12 @@
 
 Отдельный от analyze_lots.py скрипт. Читает тот же t2_market_log.csv (через
 analyze_lots.load_log — единый парсинг поясов и сборка серий) и для каждой
-серии рисует медианное отклонение total_lots от первого замера суток на
-каждом 5-минутном слоте. Дни недели — разные цвета, 7:00 по Хабаровску
-(00:00 МСК) — штатное сгорание лотов, помечено вертикальной линией.
+серии рисует абсолютные total_lots против времени суток: дни накладываются
+друг на друга (08:00 любого дня — в одной точке оси X и на одной высоте).
+На каждом 5-минутном слоте берётся медиана по одноимённым дням недели.
 
-Ряд не фильтруется: сгорание и выбросы остаются на графике как есть.
+Никаких сдвигов, фильтров и обработки разрывов: ряд рисуется как есть,
+поэтому сгорание лотов в 07:00 видно обычной ступенькой вниз.
 Результат — один самодостаточный HTML с plotly (JS подгружается с CDN).
 """
 
@@ -22,7 +23,6 @@ from analyze_lots import BASE_DIR, CSV_PATH, load_log
 DAILY_HTML = BASE_DIR / "daily_trends.html"
 
 SLOT_MIN = 5       # сетка времени, чтобы дни ровно ложились друг на друга, минут
-RESET_HOUR = 7.0   # 00:00 МСК = 07:00 Хабаровск — штатное сгорание лотов
 
 WEEKDAYS = [
     (0, "Пн", "#1f77b4"),
@@ -36,19 +36,15 @@ WEEKDAYS = [
 
 
 def build_daily_profile(df: pd.DataFrame) -> pd.DataFrame:
-    """Медианное отклонение total_lots от первого замера суток по (серия, день недели, слот)."""
+    """Медиана total_lots по (серия, день недели, слот 5 мин): дни накладываются по времени суток."""
     df = df.copy()
-    df["date_khv"] = df["ts"].dt.date
     df["weekday_num"] = df["ts"].dt.day_of_week
     # Округляем время до шага 5 минут, чтобы дни ровно ложились друг на друга
     df["slot_min"] = (df["ts"].dt.hour * 60 + df["ts"].dt.minute) // SLOT_MIN * SLOT_MIN
 
-    # Отклонение от первого замера суток (00:00 по Хабаровску), без фильтрации
-    first_of_day = df.groupby(["series", "date_khv"])["total_lots"].transform("first")
-    df["rel_lots"] = df["total_lots"] - first_of_day
-
-    # Медиана по всем одноимённым дням недели на каждом 5-минутном слоте
-    return df.groupby(["series", "weekday_num", "slot_min"], as_index=False)["rel_lots"].median()
+    # Абсолютные total_lots без сдвигов и фильтров: одно и то же время суток
+    # у разных дней оказывается в одной точке оси X и на одной высоте
+    return df.groupby(["series", "weekday_num", "slot_min"], as_index=False)["total_lots"].median()
 
 
 def build_figure(profile: pd.DataFrame) -> go.Figure:
@@ -78,7 +74,7 @@ def build_figure(profile: pd.DataFrame) -> go.Figure:
             fig.add_trace(
                 go.Scatter(
                     x=day_df["slot_min"] / 60.0,
-                    y=day_df["rel_lots"],
+                    y=day_df["total_lots"],
                     mode="lines",
                     name=wd_name,
                     legendgroup=wd_name,
@@ -86,24 +82,21 @@ def build_figure(profile: pd.DataFrame) -> go.Figure:
                     line={"color": color, "width": 2},
                     hovertemplate=(
                         f"{wd_name} | %{{x:.2f}} ч | "
-                        "Δ от старта дня: %{y:+.0f}<extra></extra>"
+                        "total_lots: %{y:.0f}<extra></extra>"
                     ),
                 ),
                 row=r,
                 col=c,
             )
 
-        fig.add_hline(y=0, line_dash="dot", line_color="gray", row=r, col=c)
-        fig.add_vline(x=RESET_HOUR, line_dash="dash", line_color="crimson", opacity=0.45, row=r, col=c)
-
     fig.update_xaxes(
         range=[0, 24],
         tickvals=list(range(0, 25, 2)),
         ticktext=[f"{h:02d}:00" for h in range(0, 25, 2)],
     )
-    fig.update_yaxes(title_text="Δ лотов")
+    fig.update_yaxes(title_text="total_lots")
     fig.update_layout(
-        title="Суточный ход total_lots от 00:00 по Хабаровску (7 дней недели, без фильтрации)",
+        title="Суточный ход total_lots по Хабаровску (дни недели наложением, без фильтрации)",
         height=320 * rows,
         hovermode="x unified",
         template="plotly_white",

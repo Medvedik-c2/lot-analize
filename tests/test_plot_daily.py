@@ -11,9 +11,9 @@ TZ = "Asia/Vladivostok"
 def weekday_points() -> list[tuple[pd.Timestamp, dict[str, int]]]:
     """Два понедельника (21.12 и 28.12.2026) и одна пятница, слоты 09:00–09:10."""
     days = [
-        (pd.Timestamp("2026-12-21 09:00:00", tz=TZ), (1000, 1010, 1030)),  # Пн: 0, +10, +30
-        (pd.Timestamp("2026-12-28 09:00:00", tz=TZ), (5000, 5040, 5060)),  # Пн: 0, +40, +60
-        (pd.Timestamp("2026-12-25 09:00:00", tz=TZ), (2000, 1990, 2005)),  # Пт: 0, -10, +5
+        (pd.Timestamp("2026-12-21 09:00:00", tz=TZ), (1000, 1010, 1030)),
+        (pd.Timestamp("2026-12-28 09:00:00", tz=TZ), (5000, 5040, 5060)),
+        (pd.Timestamp("2026-12-25 09:00:00", tz=TZ), (2000, 1990, 2005)),
     ]
     points = []
     for start, lots in days:
@@ -22,28 +22,35 @@ def weekday_points() -> list[tuple[pd.Timestamp, dict[str, int]]]:
     return points
 
 
-def test_daily_profile_median_across_same_weekday(tmp_path):
+def test_daily_profile_median_raw_lots_across_same_weekday(tmp_path):
     csv_path = make_log(tmp_path / "log.csv", weekday_points())
 
     profile = pdl.build_daily_profile(pdl.load_log(csv_path))
 
     assert list(profile["series"].unique()) == ["sms_100SMS"]
-    mon = profile[profile["weekday_num"] == 0].set_index("slot_min")["rel_lots"]
-    # медиана по двум понедельникам: (10, 40) → 25, (30, 60) → 45
-    assert mon.to_dict() == {540: 0.0, 545: 25.0, 550: 45.0}
-    fri = profile[profile["weekday_num"] == 4].set_index("slot_min")["rel_lots"]
-    assert fri.to_dict() == {540: 0.0, 545: -10.0, 550: 5.0}
+    # абсолютные total_lots без сдвига к первому замеру суток:
+    # медиана по двум понедельникам: (1000, 5000) → 3000, (1010, 5040) → 3025, (1030, 5060) → 3045
+    mon = profile[profile["weekday_num"] == 0].set_index("slot_min")["total_lots"]
+    assert mon.to_dict() == {540: 3000.0, 545: 3025.0, 550: 3045.0}
+    fri = profile[profile["weekday_num"] == 4].set_index("slot_min")["total_lots"]
+    assert fri.to_dict() == {540: 2000.0, 545: 1990.0, 550: 2005.0}
 
 
-def test_build_figure_has_weekday_traces(tmp_path):
+def test_build_figure_overlays_days_on_time_of_day(tmp_path):
     csv_path = make_log(tmp_path / "log.csv", weekday_points())
     profile = pdl.build_daily_profile(pdl.load_log(csv_path))
 
     fig = pdl.build_figure(profile)
 
     assert [trace.name for trace in fig.data] == ["Пн", "Пт"]
+    # ось X — время суток (часы), ось Y — абсолютные total_lots, дни наложены друг на друга
+    monday = fig.data[0]
+    assert list(monday.x) == [540 / 60, 545 / 60, 550 / 60]
+    assert list(monday.y) == [3000.0, 3025.0, 3045.0]
+    # никаких фильтров и линий-маркеров (нулевая, вертикаль сгорания) на графике нет
+    assert not fig.layout.shapes
     assert fig.layout.title.text == (
-        "Суточный ход total_lots от 00:00 по Хабаровску (7 дней недели, без фильтрации)"
+        "Суточный ход total_lots по Хабаровску (дни недели наложением, без фильтрации)"
     )
 
 
