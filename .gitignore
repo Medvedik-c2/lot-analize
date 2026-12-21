@@ -1,0 +1,23 @@
+# === Мои данные (локальный лог снимков — не публикуем) ===
+t2_market_log.csv
+*.log
+
+# === Производные отчёты ===
+anomalies.db
+lots_digest.json
+
+# === Python ===
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+
+# === IDE / OS ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

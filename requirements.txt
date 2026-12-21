@@ -1,0 +1,5 @@
+pandas>=2.0
+# tzdata нужен на Windows, чтобы pandas нашёл пояс Asia/Vladivostok
+tzdata; sys_platform == "win32"
+# для тестов (tests/test_analyze_lots.py)
+pytest>=7.0
