@@ -40,6 +40,7 @@ timestamp,category,volume,unit,total_lots
 |------|------------|
 | `anomalies.db` | таблица `anomalies` — скачки и пропуски сбора |
 | `lots_digest.json` | `timezone`, `segments`, `by_weekday_hour`, `anomalies_logged` |
+| `daily_trends.html` | суточный ход `total_lots` по дням недели — строит `plot_daily.py` |
 
 ### Что уходит в `anomalies.db`
 
@@ -114,6 +115,22 @@ python analyze_lots.py
 python analyze_lots.py --csv путь/к/t2_market_log.csv --anomalies-db путь/anomalies.db --digest путь/lots_digest.json
 ```
 
+## Визуализация (`plot_daily.py`)
+
+Отдельный скрипт «для глаз»: строит `daily_trends.html` — по подграфу на серию,
+в каждом медиана отклонения `total_lots` от первого замера суток (00:00 по
+Хабаровску) на каждом 5-минутном слоте. Семь дней недели — семь цветных линий,
+пунктирная красная вертикаль — штатное сгорание в 07:00. Ряд не фильтруется:
+сгорание и выбросы остаются на графике как есть.
+
+```bash
+python plot_daily.py
+python plot_daily.py --csv путь/к/t2_market_log.csv --out путь/daily_trends.html
+```
+
+JS plotly подгружается с CDN — файл самодостаточный и открывается в браузере
+без сервера.
+
 ## Константы настройки (`analyze_lots.py`)
 
 | константа | значение | смысл |
@@ -138,10 +155,13 @@ python -m pytest
 мелкой категории, идемпотентность повторного прогона, устойчивое снижение,
 разрыв участка снижения сгоранием и пропуском сбора (отрезки до/после разрыва
 считаются раздельно), отсев коротких (< 60 мин) и мелких (< 0,25%) снижений и
-медианный профиль по дню недели и часу.
+медианный профиль по дню недели и часу. `tests/test_plot_daily.py` проверяет
+визуализацию: медиану отклонений по одноимённым дням недели, сборку HTML и CLI
+с нестандартными путями.
 
 ## Требования
 
 - Python 3.10+ (используется синтаксис `str | None`, `dict[...]`).
 - `pandas` (см. `requirements.txt`; на Windows нужен ещё `tzdata`).
+- `plotly` — для `plot_daily.py` (см. `requirements.txt`).
 - `pytest` — только для тестов.

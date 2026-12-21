@@ -1,5 +1,7 @@
 pandas>=2.0
 # tzdata нужен на Windows, чтобы pandas нашёл пояс Asia/Vladivostok
 tzdata; sys_platform == "win32"
-# для тестов (tests/test_analyze_lots.py)
+# для визуализации (plot_daily.py → daily_trends.html)
+plotly>=5.0
+# для тестов (tests/test_analyze_lots.py, tests/test_plot_daily.py)
 pytest>=7.0

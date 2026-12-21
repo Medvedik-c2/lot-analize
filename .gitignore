@@ -5,6 +5,7 @@ t2_market_log.csv
 # === Производные отчёты ===
 anomalies.db
 lots_digest.json
+daily_trends.html
 
 # === Python ===
 __pycache__/
